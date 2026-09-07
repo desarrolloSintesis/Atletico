@@ -1,0 +1,332 @@
+RESUMEN DE CÓDIGO - PROYECTO ATLETICO
+=======================================
+
+FUNCIONALIDADES:
+    El sistema permite realizar el cálculo de la velocidad media en kilómetros por hora (km/h) a partir de:
+    - Distancia recorrida: Ingresada en metros (permite decimales, ej: 100.5).
+    - Tiempo transcurrido: Ingresado en bloques de Horas (hh), Minutos (mm), Segundos (ss) y Milésimas/Centésimas (ccc).
+
+    Características clave:
+    - Validación de entradas: Verifica que tanto el tiempo total como la distancia sean mayores a cero antes de calcular.
+    - Conversión precisa: Transforma cada componente de tiempo a su equivalente en horas usando aritmética de punto flotante (Double) para evitar errores de redondeo.
+    - Interfaz Dinámica: Muestra el resultado formateado a dos decimales tanto en la pantalla como mediante un mensaje emergente (Toast).
+    - Manejo de Errores: Informa al usuario si los datos ingresados no son válidos para el cálculo.
+    - Comentarios Didácticos: El código incluye explicaciones sobre el uso de tipos de datos y la lógica de conversión.
+
+--------------------------------------------------------------------------------
+
+NOMBRE DEL ARCHIVO: MainActivity.kt
+DESCRIPCIÓN:
+    Actividad principal que contiene la lógica de control del negocio. Se encarga de capturar los eventos del usuario,
+    recuperar los datos de las vistas, realizar las conversiones matemáticas y mostrar los resultados.
+ENLACE A OTROS ARCHIVOS:
+    - activity_main.xml (Layout de la interfaz)
+    - AndroidManifest.xml (Configuración del sistema)
+
+CÓDIGO COMPLETO:
+```kotlin
+package com.example.atletico
+
+import android.os.Bundle
+import android.widget.Button
+import android.widget.EditText
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+
+/*
+ * Clase principal que gestiona la interacción del usuario.
+ * Hereda de AppCompatActivity para compatibilidad con versiones anteriores de Android.
+ */
+class MainActivity : AppCompatActivity() {
+
+    // Punto de entrada de la actividad
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        // Habilita el diseño de borde a borde para aprovechar toda la pantalla
+        enableEdgeToEdge()
+
+        // Establece la interfaz definida en activity_main.xml
+        setContentView(R.layout.activity_main)
+
+        // Ajuste de padding para evitar que el contenido quede bajo las barras del sistema
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            insets
+        }
+
+        // --- Bloque de inicialización de vistas (Entradas) ---
+        val txtMetros = findViewById<EditText>(R.id.txtMetros)
+        val txthh = findViewById<EditText>(R.id.txtHH)
+        val txtmm = findViewById<EditText>(R.id.txtmm)
+        val txtss = findViewById<EditText>(R.id.txtss)
+        val txtcc = findViewById<EditText>(R.id.txtcc)
+
+        // --- Bloque de inicialización de vistas (Salida y Botón) ---
+        val txvVelKH = findViewById<TextView>(R.id.txvVelKH)
+        val btnCalculoVel = findViewById<Button>(R.id.btnCalculaVel)
+
+        // Clic cálculo: Configura el escuchador para el evento tap en el botón
+        btnCalculoVel.setOnClickListener {
+
+            // Metros acepta decimales (ej. 1.2). Si el texto es nulo o vacío, asigna 0.0
+            val metros = txtMetros.text.toString().toDoubleOrNull() ?: 0.0
+
+            // Captura de tiempos: Se leen como String y se convierten a Int (Entero)
+            val hh = txthh.text.toString().toIntOrNull() ?: 0
+            val mm = txtmm.text.toString().toIntOrNull() ?: 0
+            val ss = txtss.text.toString().toIntOrNull() ?: 0
+            val cc = txtcc.text.toString().toIntOrNull() ?: 0
+
+            // Validación de rangos permitidos (0 a 59 para mm y ss) - Bloque comentado por el usuario
+            /*
+                if (mm > 60) {
+                    mensaje("Los minutos no pueden ser mayores a 59")
+                    txtmm.requestFocus()
+                    txtmm.selectAll()
+                    return@setOnClickListener
+                if (ss > 60) {
+                    mensaje("Los segundos no pueden ser mayores a 59")
+                    txtss.requestFocus()
+                    txtss.selectAll()
+                    return@setOnClickListener
+                }
+            }
+            */
+
+            //calculo horas: Llama a la función de conversión
+            val totalHoras = horasRec(hh, mm, ss, cc)
+
+            // Condición: Asegura que los datos permitan un cálculo matemático válido (evitar división por cero)
+            if (totalHoras > 0.0 && metros > 0.0) {
+                // Paso 1: Convertir metros a kilómetros
+                val kilometros = kilometrosRec(metros)
+
+                // Paso 2: Calcular velocidad (V = D / T)
+                val velocidad = kilometros / totalHoras
+
+                // Paso 3: Formatear el resultado a 2 decimales y mostrarlo
+                val resultadoTexto = "Velocidad: %.2f km/h".format(velocidad)
+                txvVelKH.text = resultadoTexto
+                mensaje(resultadoTexto)
+            } else {
+                // Caso de error: Datos incompletos o inválidos
+                val errorMsg = "Ingresa metros y tiempo válidos"
+                txvVelKH.text = errorMsg
+                mensaje(errorMsg)
+            }
+        }
+    }
+
+    // Función auxiliar para mostrar mensajes rápidos al usuario
+    fun mensaje(texto: String) {
+        Toast.makeText(this, texto, Toast.LENGTH_SHORT).show()
+    }
+
+    /**
+     * Convierte los componentes de tiempo (hh:mm:ss:ms) a un valor total en Horas (Double).
+     * Se realiza la conversión explícita a Double para no perder los decimales en la división.
+     */
+    fun horasRec(hh: Int, mm: Int, ss: Int, cc: Int): Double {
+        val horasBase = hh.toDouble()
+        val minutosEnHoras = mm.toDouble() / 60.0
+        val segundosEnHoras = ss.toDouble() / 3600.0
+
+        // Con 3 dígitos (milésimas de segundo): 3,600 * 1000 = 3,600,000
+        // Este divisor permite integrar los milisegundos en el cálculo de horas
+        val centesimasEnHoras = cc.toDouble() / 3600000.0
+
+        return horasBase + minutosEnHoras + segundosEnHoras + centesimasEnHoras
+    }
+
+    // Función simple para transformar metros a la unidad de kilómetros
+    fun kilometrosRec(metros: Double): Double {
+        return metros / 1000.0
+    }
+}
+```
+
+DIBUJO DE LA PANTALLA (MainActivity):
+    _________________________________________________
+   |                                                 |
+   |           Cálculo de Velocidad (km/h)           |
+   |                  (textView)                     |
+   |                                                 |
+   |  [ Metros recorridos (ej: 1.2)            ]     |
+   |                (txtMetros)                      |
+   |                                                 |
+   |  [ hh ]    [ mm ]    [ ss ]    [ ccc ]          |
+   | (txtHH)   (txtmm)   (txtss)   (txtcc)           |
+   |                                                 |
+   |               /------------\                    |
+   |               |  Calcular  |                    |
+   |               \------------/                    |
+   |               (btnCalculaVel)                   |
+   |                                                 |
+   |             Velocidad resultante                |
+   |                (txvVelKH)                       |
+   |_________________________________________________|
+
+--------------------------------------------------------------------------------
+
+NOMBRE DEL ARCHIVO: activity_main.xml
+DESCRIPCIÓN:
+    Archivo de recursos en formato XML que define la estructura visual de la aplicación.
+    Utiliza un ConstraintLayout para posicionar los elementos de forma flexible.
+ENLACE A OTROS ARCHIVOS:
+    - MainActivity.kt (Controlador de la vista)
+
+CÓDIGO COMPLETO:
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Contenedor principal: ConstraintLayout permite posicionar elementos
+     relativos a otros elementos o al padre.
+-->
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="16dp"
+    tools:context=".MainActivity">
+
+    <!-- Título superior de la aplicación -->
+    <TextView
+        android:id="@+id/textView"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:text="Cálculo de Velocidad (km/h)"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- Entrada para los metros: Configurada con inputType="numberDecimal" -->
+    <EditText
+        android:id="@+id/txtMetros"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:hint="Metros recorridos (ej: 1.2)"
+        android:inputType="numberDecimal"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/textView" />
+
+    <!-- Bloque de tiempos alineados horizontalmente -->
+
+    <!-- Horas (hh) -->
+    <EditText
+        android:id="@+id/txtHH"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:digits="0123456789"
+        android:hint="hh"
+        android:inputType="number"
+        android:maxLength="2"
+        android:textAlignment="center"
+        app:layout_constraintEnd_toStartOf="@+id/txtmm"
+        app:layout_constraintHorizontal_bias="0.5"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/txtMetros" />
+
+    <!-- Minutos (mm) -->
+    <EditText
+        android:id="@+id/txtmm"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:digits="0123456789"
+        android:hint="mm"
+        android:inputType="number"
+        android:maxLength="2"
+        android:textAlignment="center"
+        app:layout_constraintBottom_toBottomOf="@+id/txtHH"
+        app:layout_constraintEnd_toStartOf="@+id/txtss"
+        app:layout_constraintHorizontal_bias="0.5"
+        app:layout_constraintStart_toEndOf="@+id/txtHH"
+        app:layout_constraintTop_toTopOf="@+id/txtHH" />
+
+    <!-- Segundos (ss) -->
+    <EditText
+        android:id="@+id/txtss"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:digits="0123456789"
+        android:hint="ss"
+        android:inputType="number"
+        android:maxLength="2"
+        android:textAlignment="center"
+        app:layout_constraintBottom_toBottomOf="@+id/txtHH"
+        app:layout_constraintEnd_toStartOf="@+id/txtcc"
+        app:layout_constraintHorizontal_bias="0.5"
+        app:layout_constraintStart_toEndOf="@+id/txtmm"
+        app:layout_constraintTop_toTopOf="@+id/txtHH" />
+
+    <!-- Centésimas/Milisegundos (ccc) -->
+    <EditText
+        android:id="@+id/txtcc"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:digits="0123456789"
+        android:hint="ccc"
+        android:inputType="number"
+        android:maxLength="3"
+        android:textAlignment="center"
+        app:layout_constraintBottom_toBottomOf="@+id/txtHH"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHorizontal_bias="0.5"
+        app:layout_constraintStart_toEndOf="@+id/txtss"
+        app:layout_constraintTop_toTopOf="@+id/txtHH" />
+
+    <!-- Botón de ejecución del cálculo -->
+    <Button
+        android:id="@+id/btnCalculaVel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="32dp"
+        android:text="Calcular"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/txtHH" />
+
+    <!-- Etiqueta donde se imprime la velocidad final -->
+    <TextView
+        android:id="@+id/txvVelKH"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:text="Velocidad resultante"
+        android:textSize="18sp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/btnCalculaVel" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>
+```
+
+--------------------------------------------------------------------------------
+
+ARCHIVOS DE SISTEMA:
+NOMBRE DEL ARCHIVO: AndroidManifest.xml
+DESCRIPCIÓN:
+    Archivo de configuración global de la aplicación Android. Declara los componentes (como MainActivity), los permisos necesarios y las características de hardware requeridas.
+ENLACE A OTROS ARCHIVOS:
+    - MainActivity.kt
+CODIGO COMPLETO:
+    (No incluido por ser configuración estándar de sistema)
+
+--------------------------------------------------------------------------------
+FIN DEL DOCUMENTO
